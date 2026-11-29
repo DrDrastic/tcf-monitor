@@ -152,9 +152,52 @@ def summarize(old, new):
     return "\n\n".join(parts)
 
 
+CHALLENGE_MARKERS = (
+    "request is being verified",
+    "one moment, please",
+    "just a moment",
+    "checking your browser",
+    "verify you are human",
+    "enable javascript and cookies",
+    "access denied",
+)
+FAIL_ALERT_AFTER = 12   # consecutive failed checks (about 1 hour at 5-minute runs) before telling you
+
+
+def looks_like_challenge(text):
+    """True when the site served its bot-check / 'please wait' page instead of the real one."""
+    low = text.lower()
+    return len(text.splitlines()) < 40 and any(m in low for m in CHALLENGE_MARKERS)
+
+
+def note_result(url, error=None):
+    """Count consecutive failed checks per page (bot-check page, access denied, timeout, ...).
+    Alert once when a page has been unreachable for about an hour, and once when it recovers."""
+    path = STATE_DIR / ("failures_" + state_file(url).name)
+    count = int(path.read_text() or 0) if path.exists() else 0
+    if error is None:
+        if path.exists():
+            path.unlink()
+        if count >= FAIL_ALERT_AFTER:
+            notify(f"Back to normal: {url} can be checked again.")
+        return
+    count += 1
+    path.write_text(str(count))
+    if count == FAIL_ALERT_AFTER:
+        notify(f"Heads-up: {url} could not be checked for the last {count} checks "
+               f"(latest problem: {str(error)[:200]}). Changes there may be missed; "
+               "the other pages are still being watched.")
+
+
 def check(url, render=False):
     new = fetch_text(url, RENDER_SELECTOR if render else SELECTOR, render)
+    if looks_like_challenge(new):
+        raise RuntimeError("site served its bot-check page; skipped, saved text kept")
     path = state_file(url)
+    if path.exists() and looks_like_challenge(path.read_text(encoding="utf-8")):
+        path.unlink()   # an earlier version saved a bot-check page; start fresh quietly
+        path.write_text(new, encoding="utf-8")
+        return
     if not path.exists():
         path.write_text(new, encoding="utf-8")
         notify(f"Monitoring started for {url}\n({len(new.splitlines())} lines of text recorded)")
@@ -187,8 +230,10 @@ def main():
         for url, render in targets:
             try:
                 check(url, render)
+                note_result(url)
                 print(f"{time.strftime('%H:%M:%S')} ok {url}", flush=True)
             except Exception as e:  # site hiccups should not raise false alarms
+                note_result(url, e)
                 print(f"{time.strftime('%H:%M:%S')} error {url}: {e}", flush=True)
         if time.time() + INTERVAL > deadline:
             break
