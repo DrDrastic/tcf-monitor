@@ -10,12 +10,12 @@ Configuration (environment variables):
   INTERVAL            seconds between checks (default 45)
   RUN_FOR             seconds to keep looping before exiting (default 270)
 """
-import difflib
 import hashlib
 import os
 import pathlib
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -138,18 +138,31 @@ def state_file(url):
 
 
 def summarize(old, new):
-    added, removed = [], []
-    for line in difflib.ndiff(old.splitlines(), new.splitlines()):
-        if line.startswith("+ "):
-            added.append(line[2:])
-        elif line.startswith("- "):
-            removed.append(line[2:])
+    """List lines that really appeared or disappeared. Lines that only moved are ignored."""
+    old_lines, new_lines = old.splitlines(), new.splitlines()
+    added_c = Counter(new_lines) - Counter(old_lines)
+    removed_c = Counter(old_lines) - Counter(new_lines)
+
+    def take(lines, counts):
+        out = []
+        for line in lines:
+            if counts[line] > 0:
+                out.append(line)
+                counts[line] -= 1
+        return out
+
+    added, removed = take(new_lines, added_c), take(old_lines, removed_c)
     parts = []
     if added:
         parts.append("NEW:\n" + "\n".join(added[:25]))
     if removed:
         parts.append("REMOVED:\n" + "\n".join(removed[:15]))
     return "\n\n".join(parts)
+
+
+def same_content(old, new):
+    """True when both versions hold exactly the same lines, just in a different order."""
+    return Counter(old.splitlines()) == Counter(new.splitlines())
 
 
 CHALLENGE_MARKERS = (
@@ -205,6 +218,8 @@ def check(url, render=False):
     old = path.read_text(encoding="utf-8")
     if new != old:
         path.write_text(new, encoding="utf-8")
+        if same_content(old, new):
+            return   # only the order of items changed (e.g. menu rendered differently): no alert
         notify(f"PAGE CHANGED - check now!\n{url}\n\n{summarize(old, new)}")
 
 
