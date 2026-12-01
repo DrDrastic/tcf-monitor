@@ -4,10 +4,9 @@ My cart
 Login
 Website
 French
-KIDS
 TEENAGERS
+KIDS
 ADULTS
-ADMIN
 Contact
 My cart
 Login
@@ -24,11 +23,9 @@ Newsletter
 Stay informed
 Subscribe
 French
-KIDS
 TEENAGERS
+KIDS
 ADULTS
-ADMIN
-ADMIN
 © Alliance Française de Delhi - 2026 / All rights reserved /
 Created by ATL Software
 Terms and conditions of sale and the privacy policy
