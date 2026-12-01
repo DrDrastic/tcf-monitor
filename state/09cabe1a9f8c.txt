@@ -1,3 +1,6 @@
-Oups!
-OUPS !
-The requested URL was not found on this server.
+CakePHP: the rapid development php framework:
+Errors
+CakePHP: the rapid development php framework
+An Internal Error Has Occurred.
+Error:
+An Internal Error Has Occurred.
