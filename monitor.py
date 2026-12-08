@@ -97,7 +97,11 @@ def render_html(url):
             _browser = pw.chromium.launch()                   # needs: playwright install chromium
     page = _browser.new_page(user_agent=HEADERS["User-Agent"])
     try:
-        page.goto(url, wait_until="networkidle", timeout=45000)
+        page.goto(url, wait_until="load", timeout=45000)
+        try:   # let script-loaded content arrive; some pages never go fully quiet (analytics, videos)
+            page.wait_for_load_state("networkidle", timeout=15000)
+        except Exception:
+            pass
         # wait until the main area actually shows text, so a loading spinner is never mistaken for a change
         # and is not the site's "please wait / being verified" screen (it clears itself in a real browser)
         page.wait_for_function(
