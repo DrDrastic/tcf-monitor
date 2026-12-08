@@ -99,10 +99,12 @@ def render_html(url):
     try:
         page.goto(url, wait_until="networkidle", timeout=45000)
         # wait until the main area actually shows text, so a loading spinner is never mistaken for a change
+        # and is not the site's "please wait / being verified" screen (it clears itself in a real browser)
         page.wait_for_function(
             "() => { const m = document.querySelector('main') || document.body;"
-            " return m && m.innerText.trim().length > 20; }",
-            timeout=20000,
+            " const t = m ? m.innerText.trim() : '';"
+            " return t.length > 20 && !/request is being verified|one moment, please|just a moment|checking your browser/i.test(t); }",
+            timeout=30000,
         )
         page.wait_for_timeout(1500)
         return page.content()
@@ -110,8 +112,38 @@ def render_html(url):
         page.close()
 
 
+def calendly_text(url):
+    """For a calendly.com booking link: one line per bookable day in the month shown in the link,
+    e.g. '2027-01-12: available 09:30, 12:00' or '2027-01-13: unavailable'. The page itself only shows
+    this through colours, so it is read from the same public data the page loads."""
+    from urllib.parse import urlparse, parse_qs
+    import calendar
+    u = urlparse(url)
+    profile, event = [x for x in u.path.split("/") if x][:2]
+    month = parse_qs(u.query).get("month", [datetime.now().strftime("%Y-%m")])[0]
+    year, mon = map(int, month.split("-"))
+    api = "https://calendly.com/api/booking/event_types"
+    r = requests.get(f"{api}/lookup", params={"event_type_slug": event, "profile_slug": profile},
+                     headers=HEADERS, timeout=30)
+    r.raise_for_status()
+    uuid = r.json()["uuid"]
+    r = requests.get(f"{api}/{uuid}/calendar/range", headers=HEADERS, timeout=30, params={
+        "timezone": "Asia/Calcutta", "diagnostics": "false",
+        "range_start": f"{year:04d}-{mon:02d}-01",
+        "range_end": f"{year:04d}-{mon:02d}-{calendar.monthrange(year, mon)[1]:02d}"})
+    r.raise_for_status()
+    days = r.json().get("days", [])
+    lines = []
+    for d in days:
+        times = [s.get("start_time", "")[11:16] for s in d.get("spots", []) if s.get("status") == "available"]
+        lines.append(f"{d['date']}: {d['status']}" + (f" {', '.join(times)}" if times else ""))
+    return "\n".join(lines) or f"No bookable days listed for {month}"
+
+
 def fetch_text(url, selector=SELECTOR, render=False):
     """Return the visible text of the page (or of the selector), one item per line."""
+    if urlparse_host(url) == "calendly.com":
+        return calendly_text(url)
     if render:
         html = render_html(url)
     else:
@@ -123,7 +155,7 @@ def fetch_text(url, selector=SELECTOR, render=False):
     for tag in soup(["script", "style", "noscript", "template", "svg"]):
         tag.decompose()
     if SELECTOR:
-        nodes = soup.select(SELECTOR)
+        nodes = soup.select(SELECTOR) or ([soup.body] if render and soup.body else [])
         if not nodes:
             raise ValueError(f"CSS_SELECTOR '{SELECTOR}' matched nothing")
         raw = "\n".join(n.get_text("\n") for n in nodes)
@@ -131,6 +163,11 @@ def fetch_text(url, selector=SELECTOR, render=False):
         raw = soup.get_text("\n")
     lines = [" ".join(line.split()) for line in raw.splitlines()]
     return "\n".join(line for line in lines if line)
+
+
+def urlparse_host(url):
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "").lower()
 
 
 def state_file(url):
