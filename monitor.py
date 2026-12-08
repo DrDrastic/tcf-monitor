@@ -60,7 +60,7 @@ def notify(text):
     if sys.platform == "darwin":  # when run on a Mac: banner with sound as well
         try:
             import subprocess
-            first = text.splitlines()[0].replace('"', "'").replace("\\", "")
+            first = " - ".join(text.splitlines()[:2]).replace('"', "'").replace("\\", "")
             subprocess.run(["osascript", "-e",
                             f'display notification "{first}" with title "TCF monitor" sound name "Glass"'],
                            timeout=10)
@@ -174,6 +174,22 @@ def urlparse_host(url):
     return (urlparse(url).hostname or "").lower()
 
 
+CENTRES = {"afdelhi": "Delhi", "bengale": "Kolkata", "bangalore": "Bangalore",
+           "bhopal": "Bhopal", "ahmedabad": "Ahmedabad"}
+
+
+def centre(url):
+    """Which Alliance Francaise centre a page belongs to, worked out from its address."""
+    low = url.lower()
+    for key, name in CENTRES.items():
+        if key in low:
+            return name
+    host = urlparse_host(url)
+    if host.endswith(".afindia.org"):
+        return host.split(".")[0].title()
+    return host
+
+
 def state_file(url):
     return STATE_DIR / (hashlib.sha1(url.encode()).hexdigest()[:12] + ".txt")
 
@@ -233,12 +249,12 @@ def note_result(url, error=None):
         if path.exists():
             path.unlink()
         if count >= FAIL_ALERT_AFTER:
-            notify(f"Back to normal: {url} can be checked again.")
+            notify(f"Centre: {centre(url)}\nBack to normal: {url} can be checked again.")
         return
     count += 1
     path.write_text(str(count))
     if count == FAIL_ALERT_AFTER:
-        notify(f"Heads-up: {url} could not be checked for the last {count} checks "
+        notify(f"Centre: {centre(url)}\nHeads-up: {url} could not be checked for the last {count} checks "
                f"(latest problem: {str(error)[:200]}). Changes there may be missed; "
                "the other pages are still being watched.")
 
@@ -254,14 +270,14 @@ def check(url, render=False):
         return
     if not path.exists():
         path.write_text(new, encoding="utf-8")
-        notify(f"Monitoring started for {url}\n({len(new.splitlines())} lines of text recorded)")
+        notify(f"Centre: {centre(url)}\nMonitoring started for {url}\n({len(new.splitlines())} lines of text recorded)")
         return
     old = path.read_text(encoding="utf-8")
     if new != old:
         path.write_text(new, encoding="utf-8")
         if same_content(old, new):
             return   # only the order of items changed (e.g. menu rendered differently): no alert
-        notify(f"PAGE CHANGED - check now!\n{url}\n\n{summarize(old, new)}")
+        notify(f"Centre: {centre(url)}\nPAGE CHANGED - check now!\n{url}\n\n{summarize(old, new)}")
 
 
 def daily_heartbeat():
