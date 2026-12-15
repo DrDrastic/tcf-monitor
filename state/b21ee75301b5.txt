@@ -141,11 +141,11 @@ Date limit
 weeks
 01
 days
-04
+03
 hr
-37
+59
 min
-31
+29
 sec
 Select options
 Details
@@ -158,11 +158,11 @@ Date limit
 weeks
 01
 days
-04
+03
 hr
-37
+59
 min
-31
+29
 sec
 Select options
 Details
