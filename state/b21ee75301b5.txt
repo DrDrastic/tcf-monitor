@@ -141,14 +141,14 @@ Date limit
 weeks
 13
 hr
-28
+06
 min
-02
+57
 sec
 Select options
 Details
 TCF CANADA – 20/04/2027
-13 left in stock
+12 left in stock
 ₹
 26,000.00
 Date limit
@@ -158,14 +158,14 @@ weeks
 days
 13
 hr
-28
+06
 min
-02
+57
 sec
 Select options
 Details
 TCF CANADA – 13/04/2027
-11 left in stock
+10 left in stock
 ₹
 26,000.00
 Date limit
@@ -175,14 +175,14 @@ weeks
 days
 13
 hr
-28
+06
 min
-02
+57
 sec
 Select options
 Details
 TCF CANADA – 09/04/2027
-5 left in stock
+3 left in stock
 ₹
 26,000.00
 Date limit
@@ -192,9 +192,9 @@ weeks
 days
 13
 hr
-28
+06
 min
-02
+57
 sec
 Select options
 Details
