@@ -133,7 +133,7 @@ Show
 Show
 36 Products
 TCF CANADA – 30/04/2027
-Only 2 left in stock
+Only 1 left in stock
 ₹
 26,000.00
 Date limit
@@ -141,9 +141,9 @@ Date limit
 weeks
 10
 hr
-28
+04
 min
-05
+08
 sec
 Select options
 Details
@@ -158,9 +158,9 @@ weeks
 days
 10
 hr
-28
+04
 min
-05
+07
 sec
 Select options
 Details
@@ -175,26 +175,9 @@ weeks
 days
 10
 hr
-28
+04
 min
-05
-sec
-Select options
-Details
-TCF CANADA – 09/04/2027
-Only 1 left in stock
-₹
-26,000.00
-Date limit
-11
-weeks
-06
-days
-10
-hr
-28
-min
-05
+07
 sec
 Select options
 Details
