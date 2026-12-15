@@ -141,9 +141,9 @@ Date limit
 weeks
 11
 hr
-32
+05
 min
-15
+25
 sec
 Select options
 Details
@@ -158,9 +158,9 @@ weeks
 days
 11
 hr
-32
+05
 min
-15
+25
 sec
 Select options
 Details
@@ -175,9 +175,9 @@ weeks
 days
 11
 hr
-32
+05
 min
-15
+24
 sec
 Select options
 Details
@@ -192,9 +192,9 @@ weeks
 days
 11
 hr
-32
+05
 min
-15
+24
 sec
 Select options
 Details
