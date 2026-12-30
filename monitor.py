@@ -85,6 +85,10 @@ def notify(text):
 _browser = None
 
 
+class SiteError(RuntimeError):
+    """The site answered with an error code (4xx/5xx) or its bot-check (e.g. Cloudflare) screen."""
+
+
 def render_html(url):
     """Load a JavaScript-built page in headless Chrome and return its HTML once content has appeared."""
     global _browser
@@ -96,14 +100,15 @@ def render_html(url):
         except Exception:
             _browser = pw.chromium.launch()                   # needs: playwright install chromium
     page = _browser.new_page(user_agent=HEADERS["User-Agent"])
+    status = {}
+    page.on("response", lambda r: status.update(code=r.status)
+            if r.request.resource_type == "document" and r.frame == page.main_frame else None)
     try:
         page.goto(url, wait_until="load", timeout=45000)
         try:   # let script-loaded content arrive; some pages never go fully quiet (analytics, videos)
             page.wait_for_load_state("networkidle", timeout=15000)
         except Exception:
             pass
-        # wait until the main area actually shows text, so a loading spinner is never mistaken for a change
-        # and is not the site's "please wait / being verified" screen (it clears itself in a real browser)
         # The site's own bot-check screen (e.g. Cloudflare's "security verification") clears by itself in a
         # real browser and then loads the actual page. Keep looking until the real page is there (max ~45 s).
         deadline = time.time() + 45
@@ -118,6 +123,9 @@ def render_html(url):
                 break                  # still the check screen: check() reports it, nothing is saved
             page.wait_for_timeout(1500)
         page.wait_for_timeout(1500)
+        code = status.get("code", 200)
+        if code >= 400 and not looks_like_challenge(text):
+            raise SiteError(f"HTTP {code} error from the site")
         return page.content()
     finally:
         page.close()
@@ -244,7 +252,8 @@ CHALLENGE_MARKERS = (
     "en attente de la réponse",
     "attention required",
 )
-FAIL_ALERT_AFTER = 12   # consecutive failed checks (about 1 hour at 5-minute runs) before telling you
+SITE_ERROR_ALERT_AFTER = 3   # 4xx/5xx or Cloudflare / bot-check: alert after 3 failed checks in a row
+FAIL_ALERT_AFTER = 12        # any other failure (timeouts, network): alert after 12 in a row
 
 
 def looks_like_challenge(text):
@@ -256,29 +265,51 @@ def looks_like_challenge(text):
     return cloudflare_screen or any(m in low for m in CHALLENGE_MARKERS)
 
 
+def is_site_error(error):
+    """4xx/5xx answers and anything Cloudflare / bot-check related."""
+    if isinstance(error, SiteError):
+        return True
+    if isinstance(error, requests.HTTPError):
+        return True
+    return "cloudflare" in str(error).lower()
+
+
 def note_result(url, error=None):
-    """Count consecutive failed checks per page (bot-check page, access denied, timeout, ...).
-    Alert once when a page has been unreachable for about an hour, and once when it recovers."""
+    """Count failed checks in a row per page. Site errors (4xx/5xx, Cloudflare) alert after 3 in a row,
+    other failures after 12. One alert per bad spell, and one 'Back to normal' when it recovers."""
+    import json
     path = STATE_DIR / ("failures_" + state_file(url).name)
-    count = int(path.read_text() or 0) if path.exists() else 0
+    info = {"total": 0, "site": 0, "alerted": False}
+    if path.exists():
+        raw = path.read_text().strip()
+        try:
+            info.update(json.loads(raw)) if raw.startswith("{") else info.update(
+                total=int(raw or 0), alerted=int(raw or 0) >= FAIL_ALERT_AFTER)   # older format: a plain count
+        except ValueError:
+            pass
     if error is None:
         if path.exists():
             path.unlink()
-        if count >= FAIL_ALERT_AFTER:
+        if info["alerted"]:
             notify(f"Centre: {centre(url)}\nBack to normal: {url} can be checked again.")
         return
-    count += 1
-    path.write_text(str(count))
-    if count == FAIL_ALERT_AFTER:
-        notify(f"Centre: {centre(url)}\nHeads-up: {url} could not be checked for the last {count} checks "
+    site = is_site_error(error)
+    info["total"] += 1
+    info["site"] = info["site"] + 1 if site else 0
+    due = (site and info["site"] >= SITE_ERROR_ALERT_AFTER) or info["total"] >= FAIL_ALERT_AFTER
+    if due and not info["alerted"]:
+        info["alerted"] = True
+        count = info["site"] if site else info["total"]
+        notify(f"Centre: {centre(url)}\nHeads-up: {url} failed the last {count} checks in a row "
                f"(latest problem: {str(error)[:200]}). Changes there may be missed; "
                "the other pages are still being watched.")
+    path.write_text(json.dumps(info))
 
 
 def check(url, render=False):
     new = fetch_text(url, RENDER_SELECTOR if render else SELECTOR, render)
     if looks_like_challenge(new):
-        raise RuntimeError("site served its bot-check page; skipped, saved text kept")
+        raise SiteError("site served its bot-check (Cloudflare) screen; skipped, saved text kept")
     path = state_file(url)
     if path.exists() and looks_like_challenge(path.read_text(encoding="utf-8")):
         path.unlink()   # an earlier version saved a bot-check page; start fresh quietly
