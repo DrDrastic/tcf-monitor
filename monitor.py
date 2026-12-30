@@ -104,12 +104,19 @@ def render_html(url):
             pass
         # wait until the main area actually shows text, so a loading spinner is never mistaken for a change
         # and is not the site's "please wait / being verified" screen (it clears itself in a real browser)
-        page.wait_for_function(
-            "() => { const m = document.querySelector('main') || document.body;"
-            " const t = m ? m.innerText.trim() : '';"
-            " return t.length > 20 && !/request is being verified|one moment, please|just a moment|checking your browser/i.test(t); }",
-            timeout=30000,
-        )
+        # The site's own bot-check screen (e.g. Cloudflare's "security verification") clears by itself in a
+        # real browser and then loads the actual page. Keep looking until the real page is there (max ~45 s).
+        deadline = time.time() + 45
+        while True:
+            try:
+                text = page.inner_text("body", timeout=5000).strip()
+            except Exception:          # the page is navigating from the check screen to the real page
+                text = ""
+            if len(text) > 20 and not looks_like_challenge(text):
+                break
+            if time.time() > deadline:
+                break                  # still the check screen: check() reports it, nothing is saved
+            page.wait_for_timeout(1500)
         page.wait_for_timeout(1500)
         return page.content()
     finally:
@@ -228,8 +235,14 @@ CHALLENGE_MARKERS = (
     "just a moment",
     "checking your browser",
     "verify you are human",
+    "verifying you are human",
+    "security verification",
     "enable javascript and cookies",
     "access denied",
+    "vérification de sécurité",       # Cloudflare's screen in French
+    "vérifie que vous n",
+    "en attente de la réponse",
+    "attention required",
 )
 FAIL_ALERT_AFTER = 12   # consecutive failed checks (about 1 hour at 5-minute runs) before telling you
 
@@ -237,7 +250,10 @@ FAIL_ALERT_AFTER = 12   # consecutive failed checks (about 1 hour at 5-minute ru
 def looks_like_challenge(text):
     """True when the site served its bot-check / 'please wait' page instead of the real one."""
     low = text.lower()
-    return len(text.splitlines()) < 40 and any(m in low for m in CHALLENGE_MARKERS)
+    if len(text.splitlines()) >= 40:
+        return False
+    cloudflare_screen = "ray id" in low and "cloudflare" in low
+    return cloudflare_screen or any(m in low for m in CHALLENGE_MARKERS)
 
 
 def note_result(url, error=None):
