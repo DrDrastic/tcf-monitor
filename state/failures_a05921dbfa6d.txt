@@ -1,1 +1,1 @@
-{"total": 47, "site": 27, "alerted": true}
+{"total": 48, "site": 28, "alerted": true}
