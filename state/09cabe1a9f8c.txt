@@ -8,7 +8,6 @@ TEENAGERS
 KIDS
 ADULTS
 Exams
-ADMIN
 Contact
 My cart
 Login
@@ -30,8 +29,6 @@ KIDS
 ADULTS
 Exams
 Placement test
-ADMIN
-ADMIN
 © Alliance Française de Delhi - 2027 / All rights reserved /
 Created by ATL Software
 Terms and conditions of sale and the privacy policy
